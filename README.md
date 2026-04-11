@@ -27,3 +27,7 @@ Sigue estos pasos para levantar el proyecto en tu máquina local:
 ```bash
 git clone [https://github.com/TU_USUARIO/TU_REPOSITORIO.git](https://github.com/TU_USUARIO/TU_REPOSITORIO.git)
 cd ANALIZADOR-METADATOS
+python -m venv venv
+.\venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn main:app --reload
