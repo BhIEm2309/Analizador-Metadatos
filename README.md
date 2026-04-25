@@ -1,33 +1,76 @@
-# 🛡️ File Validator & Metadata Extractor
+# Validador de Archivos y Extractor de Metadatos
 
-Este es un proyecto monolítico desarrollado con **FastAPI** (Python) diseñado para validar la integridad de archivos mediante "Magic Numbers" y extraer metadatos profundos de imágenes JPG/PNG y documentos PDF.
+Monolito en FastAPI con arquitectura limpia para analizar archivos binarios sin CRUD tradicional.
 
-## 🚀 Características Técnicas
-- **Validación de Seguridad:** Identificación de archivos por firmas binarias, no solo por extensión.
-- **Extracción de Metadatos:** Datos EXIF para imágenes y estructura interna para PDFs.
-- **Persistencia:** Sistema de estadísticas (KPIs) almacenado en SQLite.
-- **Arquitectura:** Monolito funcional con separación de responsabilidades (API, Procesamiento, Datos).
+## Que hace
 
----
+- Recibe un archivo por `POST /analyze`.
+- Verifica su tipo real con Magic Numbers (no por extension).
+- Procesa el analisis en segundo plano (asincrono).
+- Permite consultar el resultado por polling en `GET /analyze/{job_id}`.
+- Lleva contador acumulado de archivos sospechosos detectados hasta la fecha.
+- Incluye frontend HTML simple para subir archivo y ver resultado.
 
-## 🛠️ Requisitos Previos
+## Tipos soportados
 
-Antes de comenzar, asegúrate de tener instalado:
-- **Python 3.9+**
-- **Git**
-- (Opcional) **libmagic** (Si estás en Linux/macOS, es necesaria para la detección de tipos de archivos).
+- JPG/JPEG
+- PNG
+- PDF
 
----
+## Seguridad (Magic Numbers)
 
-## 💻 Instalación y Configuración
+El backend marca un archivo como seguro cuando:
 
-Sigue estos pasos para levantar el proyecto en tu máquina local:
+- El MIME real detectado es soportado.
+- La extension coincide con el contenido real.
 
-### 1. Clonar el repositorio
+## Metadatos extraidos
+
+### Imagen (JPG/PNG)
+
+- Formato
+- Dimensiones
+- Modelo de camara (si existe EXIF)
+- Si tiene GPS (EXIF)
+- Colores predominantes
+
+### PDF
+
+- Numero de paginas
+- Autor (si existe)
+- Si requiere contrasena
+- Version PDF (cuando viene en metadata)
+
+## Arquitectura limpia (monolito)
+
+- `app/domain`: reglas de negocio y analisis puro.
+- `app/application`: casos de uso/orquestacion.
+- `app/infrastructure`: almacenamiento en memoria de jobs.
+- `app/presentation`: endpoints HTTP.
+- `main.py`: composicion de la app FastAPI.
+
+Todo vive en un solo despliegue (monolito), pero separado por responsabilidades.
+
+## Ejecucion
+
+1. Instalar dependencias:
+
 ```bash
-git clone [https://github.com/TU_USUARIO/TU_REPOSITORIO.git](https://github.com/TU_USUARIO/TU_REPOSITORIO.git)
-cd ANALIZADOR-METADATOS
-python -m venv venv
-.\venv\Scripts\activate
 pip install -r requirements.txt
+```
+
+2. Levantar servidor:
+
+```bash
 uvicorn main:app --reload
+```
+
+3. Abrir frontend:
+
+- http://127.0.0.1:8000/
+
+## Endpoints
+
+- `POST /analyze`: inicia analisis y devuelve `job_id`.
+- `GET /analyze/{job_id}`: estado y resultado (`processing`, `completed`, `failed`).
+- `GET /metrics`: devuelve contador global (`virus_detected_total` y `total_scans`).

@@ -1,0 +1,14 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+metadata_stats.db
+static/*.map
+
+# Mantener el contador versionado
+!data/
+data/*
+!data/metrics.json
