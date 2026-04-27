@@ -3,225 +3,733 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Validador de Archivos</title>
+  <title>Analizador de Metadatos</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #f4efe6;
-      --paper: #fffaf0;
-      --ink: #1f2937;
-      --accent: #c2410c;
-      --accent-soft: #fed7aa;
-      --ok: #166534;
-      --warn: #991b1b;
+      --bg: #0d0f14;
+      --surface: #13161e;
+      --surface2: #1a1e2a;
+      --border: #252a38;
+      --border-bright: #2e3550;
+      --text: #c8cedd;
+      --text-dim: #5a6278;
+      --text-bright: #edf0f7;
+      --accent: #4f8ef7;
+      --accent-glow: rgba(79, 142, 247, 0.15);
+      --ok: #34d399;
+      --ok-bg: rgba(52, 211, 153, 0.08);
+      --warn: #f87171;
+      --warn-bg: rgba(248, 113, 113, 0.08);
+      --caution: #fbbf24;
+      --caution-bg: rgba(251, 191, 36, 0.08);
+      --mono: 'IBM Plex Mono', monospace;
+      --sans: 'IBM Plex Sans', sans-serif;
     }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      margin: 0;
-      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
-      background: radial-gradient(circle at top, #fff6e8, var(--bg));
-      color: var(--ink);
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
       min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 80px;
+    }
+
+    /* ── Header ── */
+    header {
+      width: min(860px, 100%);
+      margin-bottom: 32px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+    }
+
+    header h1 {
+      font-family: var(--mono);
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--text-bright);
+      letter-spacing: 0.02em;
+    }
+
+    header .version {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--accent);
+      background: var(--accent-glow);
+      border: 1px solid rgba(79,142,247,0.3);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    /* ── Upload zone ── */
+    .upload-zone {
+      width: min(860px, 100%);
+      border: 1px dashed var(--border-bright);
+      border-radius: 8px;
+      padding: 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: var(--surface);
+      margin-bottom: 20px;
+      position: relative;
+    }
+
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--accent);
+      background: var(--accent-glow);
+    }
+
+    .upload-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .upload-icon {
+      width: 48px;
+      height: 48px;
+      color: var(--text-dim);
+    }
+
+    .upload-zone p {
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      text-align: center;
+    }
+
+    .upload-zone .file-name {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      display: none;
+    }
+
+    .upload-zone.has-file .file-name { display: block; }
+    .upload-zone.has-file p.hint { display: none; }
+
+    /* ── Action bar ── */
+    .action-bar {
+      width: min(860px, 100%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    button.primary {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 10px 22px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+      letter-spacing: 0.04em;
+    }
+
+    button.primary:hover { opacity: 0.85; }
+    button.primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .status-pill {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 5px 12px;
+      border-radius: 4px;
+      border: 1px solid var(--border-bright);
+      background: var(--surface);
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-pill.processing { border-color: var(--caution); color: var(--caution); background: var(--caution-bg); }
+    .status-pill.completed  { border-color: var(--ok);      color: var(--ok);      background: var(--ok-bg); }
+    .status-pill.failed     { border-color: var(--warn);    color: var(--warn);    background: var(--warn-bg); }
+
+    .dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: currentColor;
+    }
+
+    .dot.pulse { animation: pulse 1.2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    /* ── Metrics bar ── */
+    .metrics-bar {
+      width: min(860px, 100%);
+      display: flex;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .metric-chip {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 6px 14px;
+      border-radius: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+
+    .metric-chip span { color: var(--text-bright); font-weight: 600; }
+
+    /* ── Results panel ── */
+    #results {
+      width: min(860px, 100%);
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    #results.visible { display: flex; }
+
+    /* ── Security badge ── */
+    .security-badge {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      border-radius: 8px;
+      border: 1px solid;
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .security-badge.secure   { border-color: var(--ok);   background: var(--ok-bg);   color: var(--ok); }
+    .security-badge.insecure { border-color: var(--warn);  background: var(--warn-bg);  color: var(--warn); }
+
+    .security-badge .icon { font-size: 1.2rem; }
+    .security-badge .detail { font-weight: 400; font-size: 0.75rem; opacity: 0.8; margin-top: 2px; }
+    .security-badge-inner { display: flex; flex-direction: column; }
+
+    /* ── Section card ── */
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 18px;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .section-header:hover { background: var(--border); }
+
+    .section-title {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      flex: 1;
+    }
+
+    .section-chevron {
+      font-size: 0.65rem;
+      color: var(--text-dim);
+      transition: transform 0.2s;
+    }
+
+    .section.collapsed .section-chevron { transform: rotate(-90deg); }
+    .section.collapsed .section-body { display: none; }
+
+    .section-body {
+      padding: 4px 0;
+    }
+
+    /* ── Data rows ── */
+    .data-row {
       display: grid;
-      place-items: center;
-      padding: 20px;
+      grid-template-columns: 200px 1fr;
+      padding: 8px 18px;
+      border-bottom: 1px solid var(--border);
+      gap: 16px;
+      align-items: start;
     }
 
-    .card {
-      width: min(680px, 100%);
-      background: var(--paper);
-      border: 2px solid #eab308;
-      border-radius: 16px;
-      padding: 24px;
-      box-shadow: 0 12px 30px rgba(194, 65, 12, 0.18);
+    .data-row:last-child { border-bottom: none; }
+
+    .data-key {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      padding-top: 1px;
     }
 
-    h1 {
-      margin-top: 0;
-      font-size: 1.6rem;
-      letter-spacing: 0.5px;
+    .data-val {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--text-bright);
+      word-break: break-all;
     }
 
-    p {
-      margin-bottom: 18px;
-    }
+    .data-val.null { color: var(--text-dim); font-style: italic; }
+    .data-val.ok   { color: var(--ok); }
+    .data-val.warn { color: var(--warn); }
+    .data-val.caution { color: var(--caution); }
 
-    .row {
+    /* ── Colors swatches ── */
+    .color-swatches {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 8px;
+    }
+
+    .swatch {
+      display: flex;
       align-items: center;
-      margin-bottom: 16px;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--text);
     }
 
-    button {
-      border: none;
-      border-radius: 999px;
-      padding: 10px 18px;
-      font-weight: 700;
-      color: white;
-      background: var(--accent);
-      cursor: pointer;
+    .swatch-box {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      border: 1px solid rgba(255,255,255,0.1);
+      flex-shrink: 0;
     }
 
-    button:hover {
-      filter: brightness(1.1);
+    /* ── GPS map link ── */
+    .map-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.75rem;
+    }
+    .map-link:hover { text-decoration: underline; }
+
+    /* ── Risk badge inline ── */
+    .risk { font-family: var(--mono); font-size: 0.75rem; font-weight: 600; }
+    .risk.BAJO    { color: var(--ok); }
+    .risk.MEDIO   { color: var(--caution); }
+    .risk.ALTO    { color: var(--warn); }
+
+    /* ── Permissions grid ── */
+    .perm-grid {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
-    .status {
-      display: inline-block;
-      background: var(--accent-soft);
-      color: #7c2d12;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-weight: 700;
-      margin-bottom: 10px;
+    .perm-chip {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      padding: 3px 10px;
+      border-radius: 4px;
+      border: 1px solid;
     }
 
-    .summary {
-      border: 1px solid #e5d3b6;
-      border-radius: 12px;
-      padding: 12px;
-      background: #fff7ea;
-      margin-top: 10px;
-      min-height: 70px;
+    .perm-chip.yes { border-color: var(--ok);   color: var(--ok);   background: var(--ok-bg); }
+    .perm-chip.no  { border-color: var(--border); color: var(--text-dim); }
+
+    /* ── Page sizes list ── */
+    .pages-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 140px;
+      overflow-y: auto;
     }
 
-    .ok { color: var(--ok); font-weight: 700; }
-    .warn { color: var(--warn); font-weight: 700; }
+    .page-item {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--text);
+    }
+
+    /* ── Empty/loading state ── */
+    .placeholder {
+      width: min(860px, 100%);
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-dim);
+      font-size: 0.85rem;
+      font-family: var(--mono);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+    }
   </style>
 </head>
 <body>
-  <main class="card">
-    <h1>Validador de Archivos y Metadatos</h1>
-    <p>Sube un JPG, PNG o PDF para analizar su tipo real y sus metadatos internos.</p>
 
-    <div class="row">
-      <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.pdf" />
-      <button id="analyzeButton">Subir archivo</button>
+  <header>
+    <h1>metadata-inspector</h1>
+    <span class="version">v1.0</span>
+  </header>
+
+  <!-- Upload -->
+  <div class="upload-zone" id="uploadZone">
+    <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.pdf" />
+    <svg class="upload-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+    </svg>
+    <p class="hint">Arrastra un archivo aquí o haz clic para seleccionar<br><small>JPG · PNG · PDF</small></p>
+    <p class="file-name" id="fileName"></p>
+  </div>
+
+  <!-- Action bar -->
+  <div class="action-bar">
+    <button class="primary" id="analyzeButton" disabled>Analizar</button>
+    <div class="status-pill" id="statusPill">
+      <span class="dot"></span>
+      <span id="statusText">Sin archivo</span>
     </div>
+  </div>
 
-    <div id="status" class="status">Esperando archivo...</div>
-    <div id="secureFlag"></div>
-    <p id="virusCounter"><strong>Virus detectados hasta la fecha:</strong> 0</p>
-    <div id="resultSummary" class="summary">Sin resultados todavía.</div>
-  </main>
+  <!-- Metrics -->
+  <div class="metrics-bar">
+    <div class="metric-chip">Scans totales: <span id="totalScans">—</span></div>
+    <div class="metric-chip">Sospechosos detectados: <span id="virusTotal">—</span></div>
+  </div>
+
+  <!-- Results -->
+  <div id="results">
+    <!-- filled by JS -->
+  </div>
+
+  <div class="placeholder" id="placeholder">
+    Los resultados del análisis aparecerán aquí.
+  </div>
 
   <script>
-    const fileInput = document.getElementById("fileInput");
-    const analyzeButton = document.getElementById("analyzeButton");
-    const statusEl = document.getElementById("status");
-    const resultSummaryEl = document.getElementById("resultSummary");
-    const secureFlag = document.getElementById("secureFlag");
-    const virusCounterEl = document.getElementById("virusCounter");
+    const fileInput      = document.getElementById("fileInput");
+    const uploadZone     = document.getElementById("uploadZone");
+    const fileName       = document.getElementById("fileName");
+    const analyzeButton  = document.getElementById("analyzeButton");
+    const statusPill     = document.getElementById("statusPill");
+    const statusText     = document.getElementById("statusText");
+    const resultsEl      = document.getElementById("results");
+    const placeholderEl  = document.getElementById("placeholder");
+    const totalScansEl   = document.getElementById("totalScans");
+    const virusTotalEl   = document.getElementById("virusTotal");
 
-    function setStatus(message) {
-      statusEl.textContent = message;
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      uploadZone.classList.add("has-file");
+      fileName.textContent = file.name;
+      analyzeButton.disabled = false;
+      setStatus("idle", "Listo para analizar");
+    });
+
+    uploadZone.addEventListener("dragover", e => { e.preventDefault(); uploadZone.classList.add("drag-over"); });
+    uploadZone.addEventListener("dragleave", () => uploadZone.classList.remove("drag-over"));
+    uploadZone.addEventListener("drop", e => {
+      e.preventDefault();
+      uploadZone.classList.remove("drag-over");
+      const file = e.dataTransfer.files?.[0];
+      if (!file) return;
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      fileInput.files = dt.files;
+      fileInput.dispatchEvent(new Event("change"));
+    });
+
+    function setStatus(type, text) {
+      statusPill.className = "status-pill " + type;
+      const dot = statusPill.querySelector(".dot");
+      dot.className = "dot" + (type === "processing" ? " pulse" : "");
+      statusText.textContent = text;
     }
 
-    function setSummary(message) {
-      resultSummaryEl.textContent = message;
-    }
-
-    function renderCompletedSummary(result) {
-      if (!result) {
-        setSummary("Analisis completado sin datos de resultado");
-        return;
-      }
-
-      const fileName = result.filename ?? "Desconocido";
-      const mime = result.detected_mime ?? "Desconocido";
-      setSummary(`Archivo: ${fileName} | Tipo real: ${mime}`);
-    }
-
-    function setSecureBadge(isSecure) {
-      if (typeof isSecure !== "boolean") {
-        secureFlag.innerHTML = "";
-        return;
-      }
-      secureFlag.innerHTML = isSecure
-        ? '<p class="ok">Archivo seguro: SI</p>'
-        : '<p class="warn">Archivo seguro: NO (posible virus/sospechoso)</p>';
-    }
-
-    function setCounter(total) {
-      virusCounterEl.innerHTML = `<strong>Virus detectados hasta la fecha:</strong> ${total}`;
-    }
-
-    async function refreshCounter() {
+    async function refreshMetrics() {
       try {
-        const response = await fetch("/metrics");
-        if (!response.ok) {
-          return;
-        }
-        const data = await response.json();
-        setCounter(data.virus_detected_total ?? 0);
-      } catch (error) {
-        // Si falla, mantenemos el ultimo valor visible
-      }
+        const r = await fetch("/metrics");
+        if (!r.ok) return;
+        const d = await r.json();
+        totalScansEl.textContent  = d.total_scans ?? 0;
+        virusTotalEl.textContent  = d.virus_detected_total ?? 0;
+      } catch {}
     }
 
     async function pollJob(jobId) {
-      setStatus("Procesando...");
-
-      const intervalId = setInterval(async () => {
+      setStatus("processing", "Procesando...");
+      const id = setInterval(async () => {
         try {
-          const response = await fetch(`/analyze/${jobId}`);
-          const data = await response.json();
-
-          if (data.status === "completed") {
-            clearInterval(intervalId);
-            setStatus("Analisis completado");
-            setSecureBadge(data.result?.is_secure);
-            renderCompletedSummary(data.result);
-            await refreshCounter();
+          const r = await fetch(`/analyze/${jobId}`);
+          const d = await r.json();
+          if (d.status === "completed") {
+            clearInterval(id);
+            setStatus("completed", "Análisis completo");
+            renderResults(d.result);
+            await refreshMetrics();
           }
-
-          if (data.status === "failed") {
-            clearInterval(intervalId);
-            setStatus("El analisis fallo");
-            setSecureBadge(undefined);
-            setSummary(`No se pudo analizar el archivo: ${data.error ?? "Error desconocido"}`);
+          if (d.status === "failed") {
+            clearInterval(id);
+            setStatus("failed", "Error en el análisis");
+            renderError(d.error ?? "Error desconocido");
           }
-        } catch (error) {
-          clearInterval(intervalId);
-          setStatus("Error consultando estado");
-          setSummary(`Error consultando estado: ${String(error)}`);
+        } catch (err) {
+          clearInterval(id);
+          setStatus("failed", "Error de conexión");
+          renderError(String(err));
         }
       }, 1200);
     }
 
     analyzeButton.addEventListener("click", async () => {
       const file = fileInput.files?.[0];
-      if (!file) {
-        setStatus("Selecciona un archivo primero");
-        return;
-      }
-
-      const formData = new FormData();
-      formData.append("file", file);
-      setStatus("Subiendo archivo...");
-      setSecureBadge(undefined);
-      setSummary("Archivo enviado. Esperando respuesta...");
-
+      if (!file) return;
+      const fd = new FormData();
+      fd.append("file", file);
+      analyzeButton.disabled = true;
+      setStatus("processing", "Subiendo...");
+      resultsEl.classList.remove("visible");
+      placeholderEl.style.display = "block";
       try {
-        const response = await fetch("/analyze", {
-          method: "POST",
-          body: formData,
-        });
-        const data = await response.json();
-        if (!response.ok) {
-          setStatus("No se pudo iniciar el analisis");
-          setSummary(`No se pudo iniciar el analisis: ${data.detail ?? "Error de servidor"}`);
-          return;
-        }
-        await pollJob(data.job_id);
-      } catch (error) {
-        setStatus("Error en la solicitud");
-        setSummary(`Error en la solicitud: ${String(error)}`);
+        const r = await fetch("/analyze", { method: "POST", body: fd });
+        const d = await r.json();
+        if (!r.ok) { renderError(d.detail ?? "Error de servidor"); return; }
+        await pollJob(d.job_id);
+      } catch (err) {
+        setStatus("failed", "Error de red");
+        renderError(String(err));
+      } finally {
+        analyzeButton.disabled = false;
       }
     });
 
-    refreshCounter();
+    function esc(str) {
+      if (str === null || str === undefined) return null;
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function val(v, cls = "") {
+      if (v === null || v === undefined || v === "") {
+        return `<span class="data-val null">null</span>`;
+      }
+      return `<span class="data-val ${cls}">${esc(String(v))}</span>`;
+    }
+
+    function row(key, valueHtml) {
+      return `<div class="data-row">
+        <span class="data-key">${esc(key)}</span>
+        <span>${valueHtml}</span>
+      </div>`;
+    }
+
+    function section(title, bodyHtml, collapsed = false) {
+      return `<div class="section ${collapsed ? "collapsed" : ""}">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">${title}</span>
+          <span class="section-chevron">▼</span>
+        </div>
+        <div class="section-body">${bodyHtml}</div>
+      </div>`;
+    }
+
+    function toggleSection(header) {
+      header.closest(".section").classList.toggle("collapsed");
+    }
+
+    function riskHtml(riskStr) {
+      if (!riskStr) return val(null);
+      const level = riskStr.startsWith("ALTO") ? "ALTO" : riskStr.startsWith("MEDIO") ? "MEDIO" : "BAJO";
+      return `<span class="data-val risk ${level}">${esc(riskStr)}</span>`;
+    }
+
+    function boolVal(v) {
+      if (v === true)  return `<span class="data-val ok">true</span>`;
+      if (v === false) return `<span class="data-val null">false</span>`;
+      return val(null);
+    }
+
+    function boolWarnIfTrue(v, label = "") {
+      if (v === true)  return `<span class="data-val warn">true${label ? " — " + label : ""}</span>`;
+      if (v === false) return `<span class="data-val ok">false</span>`;
+      return val(null);
+    }
+
+    function renderResults(result) {
+      if (!result) { renderError("Sin datos de resultado."); return; }
+      placeholderEl.style.display = "none";
+      resultsEl.innerHTML = "";
+      resultsEl.classList.add("visible");
+
+      const m = result.metadata || {};
+
+      const isSecure = result.is_secure;
+      const badge = `<div class="security-badge ${isSecure ? "secure" : "insecure"}">
+        <span class="icon">${isSecure ? "✓" : "⚠"}</span>
+        <div class="security-badge-inner">
+          <span>${isSecure ? "Archivo seguro" : "Archivo sospechoso"}</span>
+          <span class="detail">${esc(result.virus_reason)}</span>
+        </div>
+      </div>`;
+      resultsEl.insertAdjacentHTML("beforeend", badge);
+
+      let fileRows = "";
+      fileRows += row("filename",       val(result.filename));
+      fileRows += row("detected_mime",  val(result.detected_mime));
+      fileRows += row("file_size",      m.file_size_bytes != null ? val(formatBytes(m.file_size_bytes)) : val(null));
+      resultsEl.insertAdjacentHTML("beforeend", section("Información del archivo", fileRows));
+
+      const mime = result.detected_mime;
+
+      if (mime === "image/jpeg" || mime === "image/png") {
+        renderImageSections(m);
+      } else if (mime === "application/pdf") {
+        renderPdfSections(m);
+      }
+    }
+
+    function renderImageSections(m) {
+      let techRows = "";
+      techRows += row("format",     val(m.format));
+      techRows += row("color_mode", val(m.mode));
+      const dims = m.dimensions ? `${m.dimensions.width} × ${m.dimensions.height} px` : null;
+      techRows += row("dimensions", val(dims));
+      resultsEl.insertAdjacentHTML("beforeend", section("Técnico", techRows));
+
+      let exifRows = "";
+      exifRows += row("camera_make",    val(m.camera_make));
+      exifRows += row("camera_model",   val(m.camera_model));
+      exifRows += row("lens_model",     val(m.lens_model));
+      exifRows += row("software",       val(m.software));
+      exifRows += row("exposure_time",  val(m.exposure_time));
+      exifRows += row("f_number",       m.f_number != null ? val("f/" + m.f_number) : val(null));
+      exifRows += row("iso",            val(m.iso));
+      exifRows += row("focal_length",   m.focal_length_mm != null ? val(m.focal_length_mm + " mm") : val(null));
+      exifRows += row("datetime_original",   val(m.datetime_original));
+      exifRows += row("datetime_digitized",  val(m.datetime_digitized));
+      exifRows += row("datetime_modified",   val(m.datetime_modified));
+      resultsEl.insertAdjacentHTML("beforeend", section("EXIF / Cámara", exifRows));
+
+      let gpsRows = "";
+      const gps = m.gps_coordinates;
+      gpsRows += row("has_gps", boolWarnIfTrue(m.has_gps, "expone ubicación"));
+      if (gps) {
+        gpsRows += row("latitude",  val(gps.latitude));
+        gpsRows += row("longitude", val(gps.longitude));
+        gpsRows += row("altitude",  gps.altitude_m != null ? val(gps.altitude_m + " m") : val(null));
+        const mapsUrl = `https://www.google.com/maps?q=${gps.latitude},${gps.longitude}`;
+        gpsRows += row("ver en mapa", `<a class="map-link" href="${esc(mapsUrl)}" target="_blank" rel="noopener">↗ Google Maps</a>`);
+      }
+      resultsEl.insertAdjacentHTML("beforeend", section("GPS", gpsRows));
+
+      let privRows = "";
+      privRows += row("has_icc_profile", boolVal(m.has_icc_profile));
+      privRows += row("privacy_risk",    riskHtml(m.privacy_risk));
+      resultsEl.insertAdjacentHTML("beforeend", section("Privacidad & Riesgo", privRows));
+
+      if (m.dominant_colors && Object.keys(m.dominant_colors).length > 0) {
+        let swatchHtml = `<div class="data-row"><span class="data-key">dominant_colors</span><div class="color-swatches">`;
+        for (const [color, count] of Object.entries(m.dominant_colors)) {
+          swatchHtml += `<div class="swatch">
+            <div class="swatch-box" style="background:${esc(color)}"></div>
+            <span>${esc(color)} <span style="color:var(--text-dim)">(${count}px)</span></span>
+          </div>`;
+        }
+        swatchHtml += `</div></div>`;
+        resultsEl.insertAdjacentHTML("beforeend", section("Colores predominantes", swatchHtml, true));
+      }
+    }
+
+    function renderPdfSections(m) {
+      let genRows = "";
+      genRows += row("page_count",  val(m.page_count));
+      genRows += row("pdf_version", val(m.pdf_version));
+      genRows += row("file_size",   m.file_size_bytes != null ? val(formatBytes(m.file_size_bytes)) : val(null));
+      resultsEl.insertAdjacentHTML("beforeend", section("General", genRows));
+
+      let docRows = "";
+      docRows += row("title",    val(m.title));
+      docRows += row("author",   val(m.author));
+      docRows += row("subject",  val(m.subject));
+      docRows += row("keywords", val(m.keywords));
+      docRows += row("creator",  val(m.creator));
+      docRows += row("producer", val(m.producer));
+      docRows += row("creation_date",     val(m.creation_date));
+      docRows += row("modification_date", val(m.modification_date));
+      resultsEl.insertAdjacentHTML("beforeend", section("Metadatos del documento", docRows));
+
+      let secRows = "";
+      secRows += row("is_encrypted",        boolWarnIfTrue(m.is_encrypted));
+      secRows += row("is_password_protected",boolWarnIfTrue(m.is_password_protected));
+      secRows += row("has_javascript",       boolWarnIfTrue(m.has_javascript, "riesgo alto"));
+      secRows += row("has_embedded_files",   boolWarnIfTrue(m.has_embedded_files, "riesgo medio"));
+      secRows += row("has_external_links",   boolVal(m.has_external_links));
+      secRows += row("security_risk",        riskHtml(m.security_risk));
+      resultsEl.insertAdjacentHTML("beforeend", section("Seguridad", secRows));
+
+      if (m.permissions) {
+        const p = m.permissions;
+        const permsHtml = `<div class="data-row"><span class="data-key">permissions</span>
+          <div class="perm-grid">
+            <span class="perm-chip ${p.can_print ? "yes" : "no"}">print: ${p.can_print ? "✓" : "✗"}</span>
+            <span class="perm-chip ${p.can_copy ? "yes" : "no"}">copy: ${p.can_copy ? "✓" : "✗"}</span>
+            <span class="perm-chip ${p.can_modify ? "yes" : "no"}">modify: ${p.can_modify ? "✓" : "✗"}</span>
+          </div></div>`;
+        resultsEl.insertAdjacentHTML("beforeend", section("Permisos", permsHtml));
+      }
+
+      if (Array.isArray(m.page_sizes) && m.page_sizes.length > 0) {
+        let pagesHtml = `<div class="data-row"><span class="data-key">page_sizes</span>
+          <div class="pages-list">`;
+        m.page_sizes.forEach((ps, i) => {
+          pagesHtml += `<span class="page-item">p.${i+1} — ${ps.width_pt} × ${ps.height_pt} pt</span>`;
+        });
+        pagesHtml += `</div></div>`;
+        resultsEl.insertAdjacentHTML("beforeend", section("Tamaños de página", pagesHtml, true));
+      }
+    }
+
+    function renderError(msg) {
+      placeholderEl.style.display = "none";
+      resultsEl.innerHTML = `<div class="security-badge insecure">
+        <span class="icon">✗</span>
+        <div class="security-badge-inner">
+          <span>Error en el análisis</span>
+          <span class="detail">${esc(msg)}</span>
+        </div>
+      </div>`;
+      resultsEl.classList.add("visible");
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+    }
+
+    refreshMetrics();
   </script>
 </body>
 </html>

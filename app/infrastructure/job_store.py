@@ -38,5 +38,5 @@ class InMemoryJobStore:
 def job_to_dict(job: AnalysisJob) -> Dict:
     payload = asdict(job)
     if payload.get("result") is not None:
-        payload["result"] = asdict(job.result)  # type: ignore[arg-type]
+        payload["result"] = asdict(job.result)
     return payload
